@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delivery Lab</title>
+<style>
+* { box-sizing:border-box }
+body { margin:auto; max-width:1140px; padding:0 5% 60px; background:#f7f7f3; color:#192d32; font:16px/1.55 system-ui }
+nav,header,footer { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+nav { padding:24px 0; border-bottom:1px solid #d3d9d8 }
+nav strong { margin-right:auto; font-size:21px; letter-spacing:-1px }
+a { color:inherit; text-decoration:none; padding:6px 10px }
+[aria-current] { border-bottom:3px solid var(--accent) }
+header { justify-content:space-between; padding:44px 0 26px }
+h1 { margin:0; font:normal clamp(38px,6vw,68px)/1.12 Georgia; letter-spacing:-2px }
+h2 { margin:4px 0; font-size:21px }
+p { margin:8px 0 18px; color:#455c62; white-space:pre-wrap; overflow-wrap:anywhere }
+main { display:grid; grid-template-columns:minmax(240px,2fr) minmax(0,3fr); gap:24px; align-items:start }
+article,aside { padding:24px; border:1px solid #dde2df; border-radius:18px; background:white; margin-bottom:16px; overflow-wrap:anywhere }
+aside { background:#172e33; color:white }
+aside p { color:#d5e3e2 }
+label,small { display:block; font-size:13px; font-weight:600; margin-bottom:8px }
+input,textarea,button,select { border:1px solid #c6d2d2; border-radius:9px; font:inherit; padding:10px 13px; background:white; color:inherit }
+input,textarea { width:100%; margin:6px 0 14px; color:#152e32 }
+button,select { cursor:pointer }
+button:first-of-type { background:var(--accent); color:white; border-color:transparent }
+aside button:first-of-type { background:#cefbcd; color:#15342c }
+button:hover { filter:brightness(.93) }
+small { color:var(--accent); letter-spacing:.08em; text-transform:uppercase }
+output { color:#af3016 }
+@media(max-width:720px){ main { display:block } nav strong { width:100% } }
+</style>
+<nav><strong>◩ Delivery Lab</strong><a href="/approvals">Signoff</a><a href="/incidents">Relay</a></nav>
+<header><div><small id="count"></small><h1></h1></div>
+<select aria-label="Filter records"><option>All records</option><option>Active</option><option>Closed</option></select></header>
+<output role="alert"></output>
+<main><aside><h2></h2><p id="intro"></p>
+<form id="add">
+<label><span></span><input required maxlength="100" name="subject"></label>
+<label><span></span><textarea required rows="5" maxlength="600" name="detail"></textarea></label>
+<button>Add record</button> <button type="button" id="sample" style="color:#172e33">Try example</button>
+</form></aside><section aria-live="polite"></section></main>
+<footer>Local demo · Use fictional data only · Records stay in SQLite on this computer</footer>
+<script type="module">
+const find = selector => document.querySelector(selector)
+const signoff = location.pathname !== '/incidents'
+const path = signoff ? '/approvals' : '/incidents'
+const title = signoff ? 'Client approvals' : 'Incident inbox'
+document.title = title + ' · Delivery Lab'
+document.body.style.setProperty('--accent',signoff ? '#166453' : '#5642a6')
+find('a[href="'+path+'"]').setAttribute('aria-current','page')
+find('h1').textContent = title
+find('aside h2').textContent = signoff ? 'Request a decision' : 'Report a problem'
+find('#intro').textContent = signoff ? 'Record the version and what the reviewer should check.' :
+  'A small local classifier suggests a team from the symptoms. Confirm the cause yourself.'
+const fields = find('#add').elements
+find('label span').textContent = signoff ? 'Deliverable and version' : 'Affected service'
+find('textarea').previousElementSibling.textContent = signoff ? 'Acceptance criteria' : 'Symptoms'
+find('#sample').onclick = () => {
+  fields.subject.value = signoff ? 'Booking flow · v2' : 'Checkout'
+  fields.detail.value = signoff ? 'Check that a booking confirmation includes the local time and date.' :
+    'Postgres connection pool exhausted. SQL query timeout.'
+}
+function append(parent, tag, text) {
+  const element = document.createElement(tag)
+  element.textContent = text
+  parent.append(element)
+  return element
+}
+async function request(method='GET',data) {
+  const res = await fetch('/api'+path, {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const value = await res.json()
+  if (!res.ok) throw new Error(value)
+  return value
+}
+const active = row => ['Pending','Open'].includes(row.status)
+function show(row) {
+  const card = append(find('section'),'article','')
+  append(card,'small',row.status+' · #'+row.id+' · '+row.created+' UTC')
+  append(card,'h2',row.subject)
+  append(card,'p',row.detail)
+  if (row.hint) append(card,'p','Suggested team · '+row.hint.team+'\nMatching terms · '+(row.hint.evidence.join(', ')||'None'))
+  if (!active(row)) return append(card,'strong','Review note · '+row.note)
+  const form = append(card,'form','')
+  const label = append(form,'label',signoff ? 'Reviewer and decision note' : 'What fixed it?')
+  const note = append(label,'input','')
+  note.required = true
+  note.maxLength = 300
+  const actions = append(form,'footer','')
+  for (const status of signoff ? ['Approved','Changes requested'] : ['Resolved']) {
+    const button = append(actions,'button',status === 'Approved' ? 'Approve' : status === 'Resolved' ? 'Resolve' : 'Request changes')
+    button.value = status
+  }
+  form.onsubmit = e => {
+    e.preventDefault()
+    refresh('PATCH',{id:row.id,status:e.submitter?.value,note:note.value})
+  }
+}
+async function refresh(method,data) {
+  try {
+    find('output').textContent = ''
+    if (method) await request(method,data)
+    if (method === 'POST') find('#add').reset()
+    const rows = await request()
+    find('#count').textContent = rows.filter(active).length+' active / '+rows.length+' total'
+    const filter = find('select').selectedIndex
+    const visible = rows.filter(row => !filter || active(row) === (filter === 1))
+    find('section').replaceChildren()
+    visible.forEach(show)
+    if (!visible.length) append(find('section'),'article',rows.length ? 'No records match this filter.' :
+      'Start with Try example, then add the record to see the workflow.')
+  } catch(error) { find('output').textContent = error.message }
+}
+find('select').onchange = () => refresh()
+find('#add').onsubmit = e => {
+  e.preventDefault()
+  refresh('POST',Object.fromEntries(new FormData(e.target)))
+}
+refresh()
+</script></html>
