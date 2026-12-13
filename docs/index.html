@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery Lab · Utkarsh Srivastava</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 5% 60px;max-width:1160px;background:#f7f8f5;color:#192d32;font:16px/1.55 system-ui}nav,header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{padding:24px 0;border-bottom:1px solid #d9dedc}strong{font-size:22px;letter-spacing:-1px;margin-right:auto}a{color:inherit;text-decoration:none;padding:7px 12px;border-radius:9px}a:hover,button:hover{filter:brightness(.92);text-decoration:underline}[aria-current],button.primary{background:var(--accent);color:white;border-color:transparent}header{justify-content:space-between;margin:42px 0 25px}h1{font:normal clamp(38px,6vw,64px)/1.1 Georgia;letter-spacing:-2px;margin:8px 0}h2{margin:4px 0;font-size:21px}small{font:bold 12px monospace;letter-spacing:.09em;color:var(--accent)}p{margin:8px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}main{display:grid;grid-template-columns:minmax(260px,2fr) minmax(0,3fr);gap:25px;align-items:start}article,aside{border:1px solid #dce2df;background:white;padding:22px;border-radius:18px;margin-bottom:15px;overflow-wrap:anywhere}aside{background:#172e33;color:white}aside p{color:#cde1db}input,textarea,button{font:inherit;border-radius:10px;border:1px solid #c8d4cf;background:white;color:#162f36;padding:10px 13px}input,textarea{width:100%;margin:7px 0 15px}button{cursor:pointer;font-weight:600}aside button{background:#ccf5c9}footer{border-top:1px solid #d9dedc;margin-top:30px;padding-top:16px;color:#506465;font-size:14px}footer a{margin-left:auto;text-decoration:underline}.phone{width:min(100%,420px);margin:auto;padding:24px 15px;border-radius:38px;border:8px solid #192d32;background:#ebedf7;min-height:490px}.phone article{padding:16px}.phone:before{content:'';display:block;width:82px;height:17px;background:#192d32;margin:-12px auto 20px;border-radius:20px}label{display:block;font-weight:500}form button{margin:3px}b{color:var(--accent)}@media(max-width:700px){main{display:block}strong{width:100%}nav{gap:4px}header{margin:24px 0}article,aside{padding:18px}}
+</style>
+<nav><strong>◩ Delivery Lab</strong><a href="#signoff">Signoff</a><a href="#relay">Relay</a><a href="#recall">Recall</a></nav>
+<header><div><small id="caption"></small><h1></h1></div><button id="reset">Reset demo</button></header>
+<main><aside></aside><section></section></main>
+<footer>Utkarsh Srivastava · Sample data only · Changes reset on reload<a href="https://github.com/dhecode/delivery-lab">View source ↗</a></footer>
+<script>
+const get = s => document.querySelector(s)
+const samples = {
+  signoff: [['Booking flow · v2','Confirm the date, time zone and cancellation link appear in the booking email.'],['Mobile checkout · v3','Verify that a failed payment keeps items in the basket.']],
+  relay: [['Checkout','Postgres connection pool exhausted. SQL query timeout.'],['Notifications','SMTP rejected the recipient email.'],['Profile','Grey screen after refresh.']],
+  recall: [['Train ticket','Bengaluru to Udupi · Coach B2 · Seat 41'],['Design review','Thursday at 3 PM · Bring the new checkout screens.']]
+}
+const data = structuredClone(samples)
+const examples = {Database:'database pool timeout sql connection postgres connection exhausted query blocked',Delivery:'mail bounce smtp rejected email recipient inbox delivery delayed message',Storage:'disk full upload failed space storage quota exceeded file write'}
+const vocabulary = new Set(Object.values(examples).join(' ').split(' '))
+function classify(text) {
+  const terms = [...new Set((text.toLowerCase().match(/[a-z]+/g)||[]).filter(x=>vocabulary.has(x)))]
+  const scores = Object.entries(examples).map(([name,line])=>{
+    const words = line.split(' ')
+    const score = terms.reduce((sum,t)=>sum+Math.log((1+words.filter(w=>w===t).length)/(words.length+vocabulary.size)),0)
+    return {name,score}
+  }).sort((a,b)=>b.score-a.score)
+  return 'Suggested team · '+(scores[0].score-scores[1].score<0.45?'Manual review':scores[0].name)+' · Terms: '+(terms.join(', ')||'none')
+}
+function add(parent,tag,text='') {
+  const el = document.createElement(tag)
+  el.textContent = text
+  parent.append(el)
+  return el
+}
+function draw() {
+  const key = ['#relay','#recall'].includes(location.hash)?location.hash.slice(1):'signoff'
+  const phone = key==='recall', client = key==='signoff', rows = data[key]
+  document.body.style.setProperty('--accent',client?'#186449':phone?'#3447b1':'#6540a2')
+  document.querySelectorAll('nav a').forEach(a=>{
+    if(a.hash==='#'+key) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  })
+  get('h1').textContent = phone?'Find a screenshot':client?'Client approvals':'Incident inbox'
+  get('#caption').textContent = phone?'RECALL / iOS WEB PREVIEW':(client?'SIGNOFF':'RELAY')+' / '+rows.filter(r=>!r[2]).length+' ACTIVE'
+  get('#reset').onclick = ()=>{data[key]=structuredClone(samples[key]);draw()}
+  const panel=get('aside'), list=get('section')
+  panel.replaceChildren();list.replaceChildren();list.className=phone?'phone':''
+  if(phone){
+    add(panel,'h2','Search a sample library')
+    add(panel,'p','Try “checkout” or “Udupi”. Scan a sample receipt, then search for “coffee”. This browser preview uses prepared text. The Swift prototype uses Apple Vision for text recognition.')
+    const scan=add(panel,'button','Scan sample receipt')
+    add(list,'h2','Recall')
+    const search=add(list,'input'); search.type='search';search.placeholder='Search captured text';search.setAttribute('aria-label',search.placeholder)
+    const results=add(list,'div')
+    function filter(){
+      results.replaceChildren()
+      scan.disabled=rows.some(r=>r[0]==='Receipt')
+      scan.textContent=scan.disabled?'Receipt saved ✓':'Scan sample receipt'
+      rows.forEach(([title,text],i)=>{
+        if(!(title+' '+text).toLowerCase().includes(search.value.trim().toLowerCase()))return
+        const card=add(results,'article');add(card,'small',title);add(card,'p',text)
+        add(card,'button','Remove').onclick=()=>{rows.splice(i,1);filter()}
+      })
+      if(!results.childElementCount)add(results,'p','No matching screenshots.')
+    }
+    search.oninput=filter
+    scan.onclick=()=>{rows.unshift(['Receipt','Harbour Coffee · 2 cappuccinos · ₹320']);search.value='';filter()}
+    filter();return
+  }
+  add(panel,'h2',client?'Request a decision':'Report a problem')
+  add(panel,'p',client?'Describe what the reviewer needs to check.':'A small local classifier suggests a team. Try “disk full” or “mail bounce”.')
+  const form=add(panel,'form')
+  function field(parent,label,tag,max){
+    const input=add(add(parent,'label',label),tag)
+    input.required=true;input.maxLength=max
+    input.oninput=()=>input.setCustomValidity(input.value.trim()?'':'Enter some text')
+    return input
+  }
+  const title=field(form,client?'Deliverable and version':'Service','input',100)
+  const detail=field(form,client?'Acceptance criteria':'Symptoms','textarea',600);detail.rows=4
+  add(form,'button',client?'Add request':'Add incident')
+  form.onsubmit=e=>{e.preventDefault();rows.unshift([title.value.trim(),detail.value.trim()]);draw()}
+  rows.forEach(row=>{
+    const card=add(list,'article')
+    add(card,'small',row[2]||(client?'PENDING':'OPEN'))
+    add(card,'h2',row[0]);add(card,'p',row[1])
+    if(!client)add(card,'p',classify(row[1]))
+    if(row[2])return add(card,'b',row[3])
+    const decision=add(card,'form')
+    const note=field(decision,client?'Decision note':'What fixed it?','input',300)
+    const primary=add(decision,'button',client?'Approve':'Resolve');primary.className='primary';primary.value=client?'Approved':'Resolved'
+    if(client)add(decision,'button','Request changes').value='Changes requested'
+    decision.onsubmit=e=>{e.preventDefault();row[2]=e.submitter.value;row[3]=note.value.trim();draw()}
+  })
+}
+window.onhashchange=draw
+draw()
+</script></html>
