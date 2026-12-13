@@ -4,9 +4,11 @@ Two small web apps and one iPhone experiment by Utkarsh Srivastava. Each starts 
 
 | Project | Try it | Engineering question |
 | --- | --- | --- |
-| Signoff | [Local approvals](http://127.0.0.1:4812/approvals) | What happens when two reviewers reply at the same time? |
-| Relay | [Local incident inbox](http://127.0.0.1:4812/incidents) | When should a classifier leave a ticket for a human? |
-| Recall | [SwiftUI source](Recall.swift) | Can I find a screenshot by searching the words in it? |
+| Signoff | [Try approvals](https://dhecode.github.io/delivery-lab/#signoff) | What happens when two reviewers reply at the same time? |
+| Relay | [Try triage](https://dhecode.github.io/delivery-lab/#relay) | When should a classifier leave a ticket for a human? |
+| Recall | [Web preview](https://dhecode.github.io/delivery-lab/#recall) · [SwiftUI source](Recall.swift) | Can I find a screenshot by searching the words in it? |
+
+The public demos run in memory in your browser. Reload to start fresh. Recall uses prepared text to simulate a scan. The Node.js API and SQLite database run in the local version below.
 
 ## Run the web projects
 
@@ -17,7 +19,7 @@ node --test lab.test.mjs
 node server.mjs
 ```
 
-Open the local links above. Choose **Try example**, then **Add record**. Refresh to verify persistence. Tests use separate in-memory databases.
+Open [local approvals](http://127.0.0.1:4812/approvals) or [local incidents](http://127.0.0.1:4812/incidents). Choose **Try example**, then **Add record**. Refresh to verify persistence. Tests use separate in-memory databases.
 
 ### Signoff
 
