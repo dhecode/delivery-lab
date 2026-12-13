@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signoff · A client approval workflow by Utkarsh Srivastava</title>
+<meta name="description" content="Explore a versioned design review, draft an approval request and test the client response. An interactive engineering case study.">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 5% 56px;max-width:1180px;background:#f7f6ef;color:#173b33;font:16px/1.55 system-ui}nav,footer,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav,footer{padding:22px 0;border-bottom:1px solid #c9d1c9}nav strong{margin-right:auto;font-size:24px;letter-spacing:-1px}a{color:inherit;text-underline-offset:4px}header{margin:52px 0 32px}h1{font:normal clamp(42px,6vw,76px)/1.03 Georgia;letter-spacing:-.045em;margin:14px 0}p{max-width:65ch}small{font:bold 12px monospace;letter-spacing:.09em}main{display:grid;grid-template-columns:1fr 1.12fr;gap:20px}article,section{border-radius:22px;padding:clamp(18px,3vw,36px)}article{background:white;border:1px solid #d7ddd6}section{background:#103e34;color:#f6fffa}h2{font-size:23px;margin:0 0 15px;letter-spacing:-.04em}input,textarea,button{border:1px solid #cddad3;background:white;border-radius:10px;padding:11px;font:inherit;color:#143b33}input,textarea{display:block;width:100%;margin:5px 0 14px}label{font-size:14px;font-weight:600}button{font-weight:600;cursor:pointer}button:hover{filter:brightness(.93)}button:first-of-type{background:#c4f1a8;border-color:transparent}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.55 system-ui;padding:22px 0;border-block:1px solid #52756c}output{display:block;margin:10px 0;overflow-wrap:anywhere}details{padding:22px 0}summary{cursor:pointer;font-weight:600}footer{font-size:14px;border-top:1px solid #c9d1c9;border-bottom:none}footer b{margin-right:auto}@media(max-width:740px){main{display:block}article{margin-bottom:14px}header{margin-top:30px}nav{font-size:14px}}
+</style>
+<nav><strong>◩ Signoff</strong><a href="./#signoff">Approval tracker</a><a href="https://github.com/dhecode/delivery-lab">Source ↗</a></nav>
+<header><small>DELIVERY LAB &nbsp; / &nbsp; INTERACTIVE CASE STUDY</small><h1>Which version did<br>the client approve?</h1><p>“Looks good” can mean the copy, the layout or the entire release. Try a review request that names the version, the checks and the decision you need.</p></header>
+<main><article><h2>01 &nbsp; Prepare the review</h2>
+<form id="draft">
+<label>Deliverable<input name="item" maxlength="90" required value="Bakery website · mobile checkout"></label>
+<label>Version<input name="version" maxlength="25" required value="v3"></label>
+<label>What should the client check?<textarea name="checks" rows="3" maxlength="450" required>Check the pickup time, delivery fee and confirmation message.</textarea></label>
+<button type="button" id="copy">Copy request</button> <button type="reset">Reset example</button>
+<output id="notice" aria-live="polite"></output></form>
+<small>IN THIS TAB ONLY</small><p>Use sample information. Nothing is sent or saved. Editing the brief clears the simulated decision.</p></article>
+<section><small>02 &nbsp; / &nbsp; CLIENT PREVIEW</small><pre id="preview"></pre>
+<form id="review"><label>Reviewer note<input name="note" required maxlength="250" placeholder="What did you check?"></label>
+<div class="row"><button value="Approved">Approve</button><button value="Changes requested">Request changes</button></div></form>
+<output aria-live="polite" id="decision"></output><button id="download" hidden>Download sample record</button>
+</section></main>
+<details><summary>How does the backend handle two reviewers?</summary><p>In the Node.js version, SQLite updates a record only if it is still pending. When two reviewers respond together, one decision is saved and the other request gets an HTTP 409 conflict. An <a href="https://github.com/dhecode/delivery-lab/blob/main/lab.test.mjs">integration test</a> checks both responses.</p><p>This page simulates one review in memory. It does not verify reviewer identity or collect a signature.</p></details>
+<footer><b>Utkarsh Srivastava · Full-stack engineer</b><a href="mailto:utkarshprince5816@gmail.com?subject=Signoff%20%7C%20Agency%20workflow%20pilot&amp;body=Hi%20Utkarsh%2C%20I%27d%20like%20to%20discuss%20a%20Signoff%20pilot.%0AOur%20team%3A%20%0AOur%20current%20review%20process%3A%20%0AThe%20main%20delay%3A%20">Discuss a pilot by email ↗</a></footer>
+<script>
+const el = id => document.getElementById(id)
+const draft = el('draft'), review = el('review')
+function render() {
+  const data = new FormData(draft)
+  const name = data.get('item').trim() + ' / ' + data.get('version').trim()
+  el('preview').textContent = 'Please review ' + name + '.\n\n' + data.get('checks').trim() + '\n\nPlease reply with “Approved” or “Changes requested” for ' + name + ' and include a short note.'
+  el('notice').textContent = el('decision').textContent = ''
+  el('download').hidden = true
+  review.hidden = false
+  review.reset()
+  review.elements.note.setCustomValidity('')
+}
+for (const input of document.querySelectorAll('input,textarea')) {
+  input.oninput = () => input.setCustomValidity(input.value.trim() ? '' : 'Please enter some text.')
+}
+draft.oninput = render
+draft.onsubmit = event => event.preventDefault()
+draft.onreset = () => {
+  for (const input of draft.elements) input.setCustomValidity('')
+  queueMicrotask(render)
+}
+el('copy').onclick = async () => {
+  if (!draft.reportValidity()) return
+  try {
+    await navigator.clipboard.writeText(el('preview').textContent)
+    el('notice').textContent = 'Copied. Paste into your preferred chat or email.'
+  } catch { el('notice').textContent = 'Select and copy the preview text manually.' }
+}
+review.onsubmit = event => {
+  event.preventDefault()
+  if (!draft.reportValidity()) return
+  el('decision').textContent = event.submitter.value + ' · ' + review.elements.note.value.trim()
+  review.hidden = true
+  el('download').hidden = false
+}
+el('download').onclick = () => {
+  const record = ['SIMULATED REVIEW', new Date().toISOString(), el('preview').textContent, el('decision').textContent].join('\n\n')
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([record], {type:'text/plain'}))
+  link.download = 'signoff-sample.txt'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+render()
+</script></html>
