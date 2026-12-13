@@ -2,6 +2,8 @@
 
 Two small web apps and one iPhone experiment by Utkarsh Srivastava. Each starts with a decision a user has to make.
 
+**[Try the Signoff case study](https://dhecode.github.io/delivery-lab/signoff.html)** — draft a client request, review a version and download a sample decision. The page also includes a contact link for agencies interested in a pilot.
+
 | Project | Try it | Engineering question |
 | --- | --- | --- |
 | Signoff | [Try approvals](https://dhecode.github.io/delivery-lab/#signoff) | What happens when two reviewers reply at the same time? |
